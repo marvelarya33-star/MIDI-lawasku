@@ -1,0 +1,37 @@
+name: MIDI-ku-kopi C6 Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install PlatformIO
+        run: |
+          python -m pip install --upgrade pip
+          pip install platformio
+
+      - name: Build STM32F103C6T6 firmware
+        run: pio run -e bluepill_f103c6
+
+      - name: Upload C6 firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: MIDI-ku-kopi-C6-firmware
+          path: |
+            .pio/build/bluepill_f103c6/firmware.bin
+            .pio/build/bluepill_f103c6/firmware.elf
+          if-no-files-found: error
