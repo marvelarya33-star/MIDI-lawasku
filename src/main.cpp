@@ -5,9 +5,11 @@
 #include <stm32f1xx.h>
 
 // MIDI-ku-kopi C6
-// Target: STM32F103C6T6
-// Tahap 1: USB-MIDI + matriks keyboard 61 tuts
-// Panel, pitch-bend, dan LED belum diaktifkan.
+// STM32F103C6T6
+// USB MIDI + 61 tuts + LED USB PB10
+
+// LED indikator USB
+#define USB_LED PB10
 
 // ROW keyboard
 static const uint32_t rowPins[8] = {
@@ -21,16 +23,17 @@ static const uint32_t colPins[8] = {
 
 // Pengaturan MIDI
 static const uint8_t MIDI_CHANNEL = 0;
-static const uint8_t FIRST_KEY_NOTE = 60; // C5
+static const uint8_t FIRST_KEY_NOTE = 60;
 static const uint8_t VELOCITY = 100;
 static const uint8_t DEBOUNCE_LIMIT = 5;
 
-// Status 61 tuts
+// Status keyboard
 static uint8_t keyState[61] = {0};
 static uint8_t keyDebounce[61] = {0};
 
-// Kirim MIDI Note On / Note Off
+// Kirim MIDI
 static void sendNote(uint8_t note, bool pressed) {
+
     midiEventPacket_t packet;
 
     if (pressed) {
@@ -52,11 +55,12 @@ static void sendNote(uint8_t note, bool pressed) {
     MidiUSB.sendMIDI(packet);
 }
 
-// Persiapan matriks keyboard
+// Persiapan matriks
 static void setupMatrix() {
-    // Nonaktifkan JTAG, pertahankan SWD untuk ST-Link.
+
     RCC->APB2ENR |= RCC_APB2ENR_AFIOEN;
 
+    // Nonaktifkan JTAG, pertahankan SWD
     AFIO->MAPR =
         (AFIO->MAPR & ~(0x7UL << 24)) |
         (0x2UL << 24);
@@ -67,8 +71,9 @@ static void setupMatrix() {
     }
 }
 
-// Pemindaian 61 tuts
+// Scan keyboard 61 tuts
 static void scanKeyboard() {
+
     for (uint8_t row = 0; row < 8; ++row) {
 
         pinMode(rowPins[row], OUTPUT_OPEN_DRAIN);
@@ -78,7 +83,7 @@ static void scanKeyboard() {
 
         for (uint8_t col = 0; col < 8; ++col) {
 
-            const uint8_t index = (uint8_t)(row * 8 + col);
+            const uint8_t index = row * 8 + col;
 
             if (index >= 61) {
                 continue;
@@ -105,7 +110,7 @@ static void scanKeyboard() {
                     keyDebounce[index] = 0;
 
                     sendNote(
-                        (uint8_t)(FIRST_KEY_NOTE + index),
+                        FIRST_KEY_NOTE + index,
                         pressed
                     );
                 }
@@ -119,32 +124,36 @@ static void scanKeyboard() {
 // Inisialisasi
 void setup() {
 
+    // LED mati saat mulai
+    pinMode(USB_LED, OUTPUT);
+    digitalWrite(USB_LED, LOW);
+
     MidiUSB.available();
 
     setupMatrix();
 
     USB_Begin();
 
-    // Tunggu sampai USB siap
+    // Tunggu USB siap
     while (!USB_Running()) {
         delay(5);
     }
+
+    // LED menyala setelah USB siap
+    digitalWrite(USB_LED, HIGH);
 }
 
 // Program utama
 void loop() {
 
-    // Proses paket MIDI masuk
     midiEventPacket_t packet;
 
     do {
         packet = MidiUSB.read();
     } while (packet.header != 0);
 
-    // Baca matriks keyboard
     scanKeyboard();
 
-    // Kirim paket MIDI
     MidiUSB.flush();
 
     delay(1);
